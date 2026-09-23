@@ -87,18 +87,24 @@ pnpm check
 pnpm test
 ```
 
-## Session API (first backend increment)
+## Session API
 
-Start the local-only REST API with `nix develop path:. --command pnpm api`. It listens on `127.0.0.1:3400` and starts a dedicated PostgreSQL instance on `127.0.0.1:55433`. Session metadata and Pi JSONL documents use the same PostgreSQL database and survive API restarts in `.data/session-postgres`. The development database uses local trust authentication: **do not expose either port to the internet**.
+Start the local-only API with `nix develop path:. --command pnpm api`. It starts PostgreSQL on `127.0.0.1:55432`, one capacity-limited Cluster/Firecracker runner, and HTTP on `127.0.0.1:3400`. Session metadata and Pi JSONL survive API restarts in `.data/session-postgres`. The development database uses local trust authentication: **do not expose these ports to the internet**.
 
 ```sh
 curl -X POST http://127.0.0.1:3400/sessions
 curl http://127.0.0.1:3400/sessions
-curl http://127.0.0.1:3400/sessions/SESSION_ID
+curl -N http://127.0.0.1:3400/sessions/SESSION_ID/events
+curl -H 'content-type: application/json' \
+  -d '{"text":"Inspect the project, fix the bug, and run_tests"}' \
+  http://127.0.0.1:3400/sessions/SESSION_ID/prompts
+curl http://127.0.0.1:3400/sessions/SESSION_ID/prompts/PROMPT_ID
 curl http://127.0.0.1:3400/sessions/SESSION_ID/jsonl
 ```
 
-The `swarm_sessions` table is only for discovering sessions. Pi's `SessionManager` remains authoritative for its conversation document: `effect-pi` saves JSONL into the SQL-backed `KeyValueStore` table `swarm_session_jsonl` at `effect-pi/sessions/SESSION_ID`. `/jsonl` returns the document unchanged; it is empty until a Pi session has been opened. This increment does **not** launch Pi, accept prompts, allocate per-session workspaces, or stream live events yet. The existing `demo:cluster-agent` still exercises the complete model-to-Firecracker path separately. Next, connect a scoped Pi session to each conversation and give it a durable, private workspace.
+`POST /sessions/:id/prompts` returns a prompt-run record with **202 Accepted** without tying the model call to the HTTP connection. `GET /sessions/:id/prompts` lists runs; `POST /sessions/:id/prompts/:promptId/abort` waits for cancellation. A second simultaneous prompt receives **409 Conflict**. After a process restart, unfinished prompt runs are marked `failed`, never replayed. Follow-ups reopen the same Pi JSONL document and Git worktree. One API process owns prompts; this is not a distributed Pi-session entity yet.
+
+Each session gets a private worktree under `.data/sessions/` with a branch in the fixture's shared Git object store, so the existing runner can execute its exact commit. Tool edits are checkpointed before acknowledging them. The `swarm_sessions` table is only for discovery, and `swarm_prompt_runs` records request outcomes. Pi's `SessionManager` remains authoritative for the conversation JSONL in `swarm_session_jsonl`, keyed by `effect-pi/sessions/SESSION_ID`. `/jsonl` returns the document unchanged. The SSE `/events` endpoint sends ephemeral flat message/tool/status frames; load JSONL after reconnect to recover missed conversation state. It is empty before the first prompt.
 
 ## Architecture
 

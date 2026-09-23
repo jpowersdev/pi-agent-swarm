@@ -5,31 +5,71 @@ root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$root"
 
 pnpm build
+bash scripts/setup-fixture
 mkdir -p .data
 
 postgres_data="$root/.data/session-postgres"
-postgres_socket="$postgres_data/socket"
+# Unix sockets cannot live inside the flake source tree (`nix develop path:.`).
+postgres_socket=$(mktemp -d)
 postgres_log="$root/.data/session-postgres.log"
 postgres_started=false
+runner_pid=""
+api_pid=""
 
 # shellcheck disable=SC2329 # Invoked by the EXIT trap.
 cleanup() {
+  if [[ -n "$api_pid" ]]; then
+    kill "$api_pid" 2>/dev/null || true
+    wait "$api_pid" 2>/dev/null || true
+  fi
+  if [[ -n "$runner_pid" ]]; then
+    kill "$runner_pid" 2>/dev/null || true
+    wait "$runner_pid" 2>/dev/null || true
+  fi
   if [[ "$postgres_started" == true ]]; then
     pg_ctl -D "$postgres_data" stop --mode=fast --wait >/dev/null 2>&1 || true
   fi
+  rmdir "$postgres_socket" 2>/dev/null || true
 }
 trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 if [[ ! -f "$postgres_data/PG_VERSION" ]]; then
   # Local-only development database. Use authenticated PostgreSQL for deployment.
   initdb -D "$postgres_data" --username=postgres --auth=trust --no-locale --encoding=UTF8 >/dev/null
 fi
 
-mkdir -p "$postgres_socket"
 pg_ctl -D "$postgres_data" \
   -l "$postgres_log" \
-  -o "-h 127.0.0.1 -p 55433 -k $postgres_socket" \
+  -o "-h 127.0.0.1 -p 55432 -k $postgres_socket" \
   start --wait >/dev/null
 postgres_started=true
 
-node dist/session-api.js
+SWARM_RUNNER_PORT=34431 SWARM_RUNNER_CAPACITY=1 \
+  node dist/cluster-executor.js >"$root/.data/session-runner.log" 2>&1 &
+runner_pid=$!
+runner_ready=false
+
+for _ in $(seq 1 100); do
+  if ! kill -0 "$runner_pid" 2>/dev/null; then
+    echo "Execution runner failed to start" >&2
+    tail -100 "$root/.data/session-runner.log" >&2
+    exit 1
+  fi
+  if (exec 3<>/dev/tcp/127.0.0.1/34431) 2>/dev/null; then
+    exec 3>&-
+    runner_ready=true
+    break
+  fi
+  sleep 0.05
+done
+if [[ "$runner_ready" != true ]]; then
+  echo "Execution runner did not bind port 34431" >&2
+  tail -100 "$root/.data/session-runner.log" >&2
+  exit 1
+fi
+
+node dist/session-api.js &
+api_pid=$!
+wait "$api_pid"
