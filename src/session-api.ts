@@ -30,7 +30,7 @@ const SqlLive = PgClient.layerConfig(
 const ApiLive = HttpApiBuilder.layer(SessionApi.Api).pipe(
   Layer.provide(SessionApiHandlers.layer),
   Layer.provide(SwarmSessionsSql.layer),
-  Layer.provide(KeyValueStore.layerSql()),
+  Layer.provide(KeyValueStore.layerSql({ table: "swarm_session_jsonl" })),
   Layer.provide(SqlLive)
 )
 

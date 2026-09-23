@@ -98,7 +98,7 @@ curl http://127.0.0.1:3400/sessions/SESSION_ID
 curl http://127.0.0.1:3400/sessions/SESSION_ID/jsonl
 ```
 
-The metadata table is only for discovering sessions. Pi's `SessionManager` remains authoritative for its conversation document: `effect-pi` saves JSONL into the SQL-backed `KeyValueStore` at `effect-pi/sessions/SESSION_ID`. `/jsonl` returns those bytes unchanged; it is empty until a Pi session has been opened. This increment does **not** launch Pi, accept prompts, allocate per-session workspaces, or stream live events yet. The existing `demo:cluster-agent` still exercises the complete model-to-Firecracker path separately. Next, connect a scoped Pi session to each conversation and give it a durable, private workspace.
+The `swarm_sessions` table is only for discovering sessions. Pi's `SessionManager` remains authoritative for its conversation document: `effect-pi` saves JSONL into the SQL-backed `KeyValueStore` table `swarm_session_jsonl` at `effect-pi/sessions/SESSION_ID`. `/jsonl` returns the document unchanged; it is empty until a Pi session has been opened. This increment does **not** launch Pi, accept prompts, allocate per-session workspaces, or stream live events yet. The existing `demo:cluster-agent` still exercises the complete model-to-Firecracker path separately. Next, connect a scoped Pi session to each conversation and give it a durable, private workspace.
 
 ## Architecture
 
