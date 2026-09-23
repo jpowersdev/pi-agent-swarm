@@ -6,12 +6,13 @@ import * as PgClient from "@effect/sql-pg/PgClient"
 
 import * as Config from "effect/Config"
 import * as Layer from "effect/Layer"
+import * as KeyValueStore from "effect/unstable/persistence/KeyValueStore"
 import * as HttpRouter from "effect/unstable/http/HttpRouter"
 import * as HttpApiBuilder from "effect/unstable/httpapi/HttpApiBuilder"
 
-import * as TaskApi from "./TaskApi.js"
-import * as TaskApiHandlers from "./TaskApiHandlers.js"
-import * as TasksSql from "./TasksSql.js"
+import * as SessionApi from "./SessionApi.js"
+import * as SessionApiHandlers from "./SessionApiHandlers.js"
+import * as SwarmSessionsSql from "./SwarmSessionsSql.js"
 
 const SqlLive = PgClient.layerConfig(
   Config.Int("SWARM_POSTGRES_PORT").pipe(
@@ -26,9 +27,10 @@ const SqlLive = PgClient.layerConfig(
   )
 )
 
-const ApiLive = HttpApiBuilder.layer(TaskApi.Api).pipe(
-  Layer.provide(TaskApiHandlers.layer),
-  Layer.provide(TasksSql.layer),
+const ApiLive = HttpApiBuilder.layer(SessionApi.Api).pipe(
+  Layer.provide(SessionApiHandlers.layer),
+  Layer.provide(SwarmSessionsSql.layer),
+  Layer.provide(KeyValueStore.layerSql()),
   Layer.provide(SqlLive)
 )
 

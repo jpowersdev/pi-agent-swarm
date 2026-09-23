@@ -87,18 +87,18 @@ pnpm check
 pnpm test
 ```
 
-## Task API (first backend increment)
+## Session API (first backend increment)
 
-Start the local-only REST API with `nix develop path:. --command pnpm api`. It listens on `127.0.0.1:3400` and starts a dedicated PostgreSQL instance on `127.0.0.1:55433`. Task records survive API restarts in `.data/task-postgres`. The development database uses local trust authentication: **do not expose either port to the internet**.
+Start the local-only REST API with `nix develop path:. --command pnpm api`. It listens on `127.0.0.1:3400` and starts a dedicated PostgreSQL instance on `127.0.0.1:55433`. Session metadata and Pi JSONL documents use the same PostgreSQL database and survive API restarts in `.data/session-postgres`. The development database uses local trust authentication: **do not expose either port to the internet**.
 
 ```sh
-curl -H 'content-type: application/json' \
-  -d '{"prompt":"Fix the failing test"}' http://127.0.0.1:3400/tasks
-curl http://127.0.0.1:3400/tasks
-curl http://127.0.0.1:3400/tasks/TASK_ID
+curl -X POST http://127.0.0.1:3400/sessions
+curl http://127.0.0.1:3400/sessions
+curl http://127.0.0.1:3400/sessions/SESSION_ID
+curl http://127.0.0.1:3400/sessions/SESSION_ID/jsonl
 ```
 
-Tasks currently remain in `created` state: this increment establishes the validated, durable HTTP boundary only. It does **not** launch Pi, dispatch work, stream events, or support follow-up prompts yet. The existing `demo:cluster-agent` still exercises the complete model-to-Firecracker path separately. Next, connect these task records to supervised sessions with persisted timelines and private workspaces.
+The metadata table is only for discovering sessions. Pi's `SessionManager` remains authoritative for its conversation document: `effect-pi` saves JSONL into the SQL-backed `KeyValueStore` at `effect-pi/sessions/SESSION_ID`. `/jsonl` returns those bytes unchanged; it is empty until a Pi session has been opened. This increment does **not** launch Pi, accept prompts, allocate per-session workspaces, or stream live events yet. The existing `demo:cluster-agent` still exercises the complete model-to-Firecracker path separately. Next, connect a scoped Pi session to each conversation and give it a durable, private workspace.
 
 ## Architecture
 

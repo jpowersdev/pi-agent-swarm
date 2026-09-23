@@ -7,9 +7,9 @@ cd "$root"
 pnpm build
 mkdir -p .data
 
-postgres_data="$root/.data/task-postgres"
+postgres_data="$root/.data/session-postgres"
 postgres_socket="$postgres_data/socket"
-postgres_log="$root/.data/task-postgres.log"
+postgres_log="$root/.data/session-postgres.log"
 postgres_started=false
 
 # shellcheck disable=SC2329 # Invoked by the EXIT trap.
@@ -32,4 +32,4 @@ pg_ctl -D "$postgres_data" \
   start --wait >/dev/null
 postgres_started=true
 
-node dist/task-api.js
+node dist/session-api.js
