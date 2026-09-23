@@ -2,6 +2,7 @@ import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import { HttpApiBuilder } from "effect/unstable/httpapi"
 
+import * as ConversationHistory from "./ConversationHistory.js"
 import * as SessionApi from "./SessionApi.js"
 import * as SwarmSessions from "./SwarmSessions.js"
 import * as SessionPrompts from "./SessionPrompts.js"
@@ -26,6 +27,11 @@ export const layer = HttpApiBuilder.group(
       jsonl: Effect.fn("SessionApi.jsonl")(function* ({ params }) {
         yield* requireSession(params.id)
         return yield* sessions.jsonl(params.id).pipe(Effect.orDie)
+      }),
+      history: Effect.fn("SessionApi.history")(function* ({ params }) {
+        yield* requireSession(params.id)
+        const jsonl = yield* sessions.jsonl(params.id).pipe(Effect.orDie)
+        return yield* ConversationHistory.project(jsonl, params.id).pipe(Effect.orDie)
       }),
       submit: Effect.fn("SessionApi.submit")(function* ({ params, payload }) {
         yield* requireSession(params.id)

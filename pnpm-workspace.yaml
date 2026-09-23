@@ -1,3 +1,6 @@
+packages:
+  - 'apps/*'
+
 peerDependencyRules:
   allowedVersions:
     effect: 4.0.0-rc.116

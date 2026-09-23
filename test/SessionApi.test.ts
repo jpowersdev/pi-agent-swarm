@@ -90,11 +90,22 @@ it.effect("lists sessions and returns Pi's authoritative JSONL without inventing
         it.expect(empty.status).toBe(200)
         it.expect(yield* text(empty)).toBe("")
 
-        const jsonl = '{"type":"session","version":3}\n'
+        const jsonl = `${JSON.stringify({
+          type: "session", version: 3, id: session.id,
+          timestamp: "2026-01-01T00:00:00.000Z", cwd: "/workspace"
+        })}\n${JSON.stringify({
+          type: "message", id: "user-1", parentId: null, timestamp: "2026-01-01T00:00:01.000Z",
+          message: { role: "user", content: [{ type: "text", text: "Hello" }], timestamp: 1 }
+        })}\n`
         yield* backing.set(`effect-pi/sessions/${session.id}`, jsonl)
         const history = yield* call(`/sessions/${session.id}/jsonl`)
         it.expect(history.status).toBe(200)
         it.expect(yield* text(history)).toBe(jsonl)
+        const projected = yield* call(`/sessions/${session.id}/history`)
+        it.expect(projected.status).toBe(200)
+        it.expect(yield* body(projected)).toMatchObject([{
+          id: "user-1", role: "user", text: "Hello"
+        }])
 
         const missing = yield* call("/sessions/missing/jsonl")
         it.expect(missing.status).toBe(404)

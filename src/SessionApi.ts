@@ -2,6 +2,7 @@ import { Session } from "@jpowersdev/effect-pi"
 import * as Schema from "effect/Schema"
 import { HttpApi, HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/unstable/httpapi"
 
+import * as ConversationHistory from "./ConversationHistory.js"
 import * as PromptRun from "./PromptRun.js"
 import * as PromptRuns from "./PromptRuns.js"
 import * as SwarmSession from "./SwarmSession.js"
@@ -26,6 +27,11 @@ export class Api extends HttpApi.make("swarm")
       HttpApiEndpoint.get("jsonl", "/:id/jsonl", {
         params: { id: Session.Id },
         success: Schema.String.pipe(HttpApiSchema.asText({ contentType: "application/x-ndjson" })),
+        error: NotFound.pipe(HttpApiSchema.status(404))
+      }),
+      HttpApiEndpoint.get("history", "/:id/history", {
+        params: { id: Session.Id },
+        success: Schema.Array(ConversationHistory.Entry),
         error: NotFound.pipe(HttpApiSchema.status(404))
       }),
       HttpApiEndpoint.post("create", "/", {

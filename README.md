@@ -106,6 +106,19 @@ curl http://127.0.0.1:3400/sessions/SESSION_ID/jsonl
 
 Each session gets a private worktree under `.data/sessions/` with a branch in the fixture's shared Git object store, so the existing runner can execute its exact commit. Tool edits are checkpointed before acknowledging them. The `swarm_sessions` table is only for discovery, and `swarm_prompt_runs` records request outcomes. Pi's `SessionManager` remains authoritative for the conversation JSONL in `swarm_session_jsonl`, keyed by `effect-pi/sessions/SESSION_ID`. `/jsonl` returns the document unchanged. The SSE `/events` endpoint sends ephemeral flat message/tool/status frames; load JSONL after reconnect to recover missed conversation state. It is empty before the first prompt.
 
+## Foldkit chat UI
+
+The `apps/web` workspace is a local Foldkit frontend. Start the backend and dev server in separate terminals:
+
+```sh
+nix develop path:. --command pnpm api
+pnpm web:dev
+```
+
+Open `http://127.0.0.1:5173/`. Vite proxies `/api` to the loopback-only backend, including live SSE. The UI lists conversations, shows Pi's active conversation-tree history, streams individual assistant-message parts and tool activity, submits follow-up prompts, and aborts an active run. On refresh or SSE reconnect it reloads history from Pi's PostgreSQL-backed JSONL via the read-only `/sessions/:id/history` projection; the browser never parses Pi's private JSONL format. Session labels are shortened IDs for now; diff review and production static hosting are not built yet.
+
+Run UI checks with `pnpm --filter web format`, `pnpm web:check`; the root `pnpm check` and `pnpm test` continue to cover the backend. The API and Vite dev server are for private, local use only.
+
 ## Architecture
 
 ```text

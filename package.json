@@ -16,6 +16,8 @@
     "demo:cluster": "pnpm build && bash scripts/run-cluster-demo",
     "demo:cluster-agent": "pnpm build && bash scripts/run-cluster-agent-demo",
     "api": "bash scripts/run-session-api",
+    "web:dev": "pnpm --filter web dev",
+    "web:check": "pnpm --filter web typecheck && pnpm --filter web lint && pnpm --filter web test && pnpm --filter web build",
     "prepare:firecracker": "bash scripts/prepare-firecracker",
     "setup:fixture": "bash scripts/setup-fixture",
     "reset:fixture": "bash scripts/reset-fixture",
