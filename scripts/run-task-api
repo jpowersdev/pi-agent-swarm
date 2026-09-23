@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+cd "$root"
+
+pnpm build
+mkdir -p .data
+
+postgres_data="$root/.data/task-postgres"
+postgres_socket="$postgres_data/socket"
+postgres_log="$root/.data/task-postgres.log"
+postgres_started=false
+
+# shellcheck disable=SC2329 # Invoked by the EXIT trap.
+cleanup() {
+  if [[ "$postgres_started" == true ]]; then
+    pg_ctl -D "$postgres_data" stop --mode=fast --wait >/dev/null 2>&1 || true
+  fi
+}
+trap cleanup EXIT
+
+if [[ ! -f "$postgres_data/PG_VERSION" ]]; then
+  # Local-only development database. Use authenticated PostgreSQL for deployment.
+  initdb -D "$postgres_data" --username=postgres --auth=trust --no-locale --encoding=UTF8 >/dev/null
+fi
+
+mkdir -p "$postgres_socket"
+pg_ctl -D "$postgres_data" \
+  -l "$postgres_log" \
+  -o "-h 127.0.0.1 -p 55433 -k $postgres_socket" \
+  start --wait >/dev/null
+postgres_started=true
+
+node dist/task-api.js

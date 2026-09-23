@@ -87,6 +87,19 @@ pnpm check
 pnpm test
 ```
 
+## Task API (first backend increment)
+
+Start the local-only REST API with `nix develop path:. --command pnpm api`. It listens on `127.0.0.1:3400` and starts a dedicated PostgreSQL instance on `127.0.0.1:55433`. Task records survive API restarts in `.data/task-postgres`. The development database uses local trust authentication: **do not expose either port to the internet**.
+
+```sh
+curl -H 'content-type: application/json' \
+  -d '{"prompt":"Fix the failing test"}' http://127.0.0.1:3400/tasks
+curl http://127.0.0.1:3400/tasks
+curl http://127.0.0.1:3400/tasks/TASK_ID
+```
+
+Tasks currently remain in `created` state: this increment establishes the validated, durable HTTP boundary only. It does **not** launch Pi, dispatch work, stream events, or support follow-up prompts yet. The existing `demo:cluster-agent` still exercises the complete model-to-Firecracker path separately. Next, connect these task records to supervised sessions with persisted timelines and private workspaces.
+
 ## Architecture
 
 ```text
